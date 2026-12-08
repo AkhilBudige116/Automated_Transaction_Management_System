@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -69,6 +69,7 @@ function Members() {
   const ws = useWs(); const qc = useQueryClient(); const toast = useToast(); const { user } = useAuth();
   const q = useQuery({ queryKey: ["members", ws], queryFn: () => api<Member[]>("/workspaces/current/members") });
   const [inv, setInv] = useState(false); const [f, setF] = useState({ email: "", full_name: "", role: "viewer" as Role, can_export: false }); const [err, setErr] = useState<string | null>(null);
+  const closeInvite = useCallback(() => setInv(false), []);
   const [created, setCreated] = useState<{ invite_token: string; invite_url: string } | null>(null);
   const invite = useMutation({
     mutationFn: () => api<{ invite_token: string; invite_url: string }>("/workspaces/current/members", { method: "POST", body: { ...f, can_export: f.role === "viewer" ? f.can_export : undefined } }),
@@ -86,7 +87,7 @@ function Members() {
           <td>{m.role === "viewer" ? <input type="checkbox" aria-label={`Export for ${m.email}`} checked={m.can_export} onChange={(e) => upd.mutate({ id: m.user_id, body: { can_export: e.target.checked } })} /> : "✓"}</td>
           <td className="small">{m.last_login_at ? fmtDateTime(m.last_login_at) : "never"}</td>
           <td>{m.user_id !== user?.id && m.status !== "invited" && <button className="btn sm" onClick={() => upd.mutate({ id: m.user_id, body: { status: m.status === "active" ? "inactive" : "active" } })}>{m.status === "active" ? "Deactivate" : "Reactivate"}</button>}</td></tr>)}</tbody></table></div>}
-      {inv && <Modal title="Invite a member" onClose={() => setInv(false)}>
+      {inv && <Modal title="Invite a member" onClose={closeInvite}>
         {created ? <div className="stack"><Alert kind="ok">Invitation created. Share this link privately — it is shown only once and works one time.</Alert><input readOnly aria-label="Invitation link" value={link} onFocus={(e) => e.target.select()} /><div className="row"><button className="btn" onClick={() => navigator.clipboard?.writeText(link).then(() => toast("Copied"))}>Copy link</button><button className="btn primary" onClick={() => setInv(false)}>Done</button></div></div> : (
           <form className="stack" onSubmit={(e) => { e.preventDefault(); invite.mutate(); }}>{err && <Alert kind="bad">{err}</Alert>}
             <Field label="Full name"><input required value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
